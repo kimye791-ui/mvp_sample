@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { headers } from "next/headers";
 import type { Metadata } from "next";
 import { getRoomByAdminToken } from "@/lib/rooms";
+import { listCohorts } from "@/lib/cohorts";
+import { CohortForm } from "./cohort-form";
 
 // 관리 링크가 검색엔진에 남지 않게 한다.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -25,6 +27,8 @@ async function AdminHome({ params }: { params: PageProps<"/admin/[adminToken]">[
   if (!room) {
     return <p className="text-lg">없는 관리 링크예요</p>;
   }
+
+  const cohorts = await listCohorts(room.id);
 
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host");
@@ -54,6 +58,24 @@ async function AdminHome({ params }: { params: PageProps<"/admin/[adminToken]">[
         <code data-testid="check-url" className="break-all rounded bg-zinc-100 p-2 text-sm text-black">
           {checkUrl}
         </code>
+      </section>
+
+      {/* S2. 기수 — 최근에 만든 기수가 맨 위, "지금 기수" (D7) */}
+      <section className="flex flex-col gap-2">
+        <h2 className="font-semibold">기수</h2>
+        {cohorts.length === 0 ? (
+          <p className="text-sm text-zinc-500">아직 기수가 없어요</p>
+        ) : (
+          <ul data-testid="cohort-list" className="flex flex-col gap-1">
+            {cohorts.map((cohort, i) => (
+              <li key={cohort.id} className="rounded border border-zinc-200 px-3 py-2">
+                {cohort.name}
+                {i === 0 && <span className="ml-1 font-semibold">(지금 기수)</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        <CohortForm adminToken={room.admin_token} />
       </section>
     </>
   );
