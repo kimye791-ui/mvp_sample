@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { headers } from "next/headers";
 import type { Metadata } from "next";
 import { getRoomByAdminToken } from "@/lib/rooms";
@@ -46,6 +47,14 @@ async function AdminHome({ params }: { params: PageProps<"/admin/[adminToken]">[
   return (
     <>
       <h1 className="text-xl font-bold">{room.name}</h1>
+
+      {/* S6. 출석 현황으로 가는 링크 */}
+      <Link
+        href={`/admin/${room.admin_token}/status`}
+        className="self-start rounded bg-black px-4 py-2 text-white"
+      >
+        출석 현황 보기
+      </Link>
 
       <section className="flex flex-col gap-1">
         <h2 className="font-semibold">관리 링크</h2>
