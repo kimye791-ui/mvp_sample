@@ -3,7 +3,10 @@ import { headers } from "next/headers";
 import type { Metadata } from "next";
 import { getRoomByAdminToken } from "@/lib/rooms";
 import { listCohorts } from "@/lib/cohorts";
+import { listMeetingsInCohort } from "@/lib/meetings";
+import { formatCheckWindow, formatMeetingDate } from "@/lib/kst-time";
 import { CohortForm } from "./cohort-form";
+import { MeetingForm } from "./meeting-form";
 
 // 관리 링크가 검색엔진에 남지 않게 한다.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -29,6 +32,8 @@ async function AdminHome({ params }: { params: PageProps<"/admin/[adminToken]">[
   }
 
   const cohorts = await listCohorts(room.id);
+  const currentCohort = cohorts[0];
+  const meetings = currentCohort ? await listMeetingsInCohort(currentCohort.id) : [];
 
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host");
@@ -76,6 +81,34 @@ async function AdminHome({ params }: { params: PageProps<"/admin/[adminToken]">[
           </ul>
         )}
         <CohortForm adminToken={room.admin_token} />
+      </section>
+
+      {/* S3. 모임 — 지금 기수의 모임만 날짜순으로 보여 준다 (D6, D7) */}
+      <section className="flex flex-col gap-2">
+        <h2 className="font-semibold">
+          모임{currentCohort && <span className="font-normal"> · {currentCohort.name}</span>}
+        </h2>
+        {!currentCohort ? (
+          <p className="text-sm text-zinc-500">먼저 기수를 만들어 주세요</p>
+        ) : (
+          <>
+            {meetings.length === 0 ? (
+              <p className="text-sm text-zinc-500">아직 모임이 없어요</p>
+            ) : (
+              <ul data-testid="meeting-list" className="flex flex-col gap-1">
+                {meetings.map((meeting) => {
+                  const startsAt = new Date(meeting.starts_at);
+                  return (
+                    <li key={meeting.id} className="rounded border border-zinc-200 px-3 py-2">
+                      {formatMeetingDate(startsAt)} · {formatCheckWindow(startsAt)}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <MeetingForm adminToken={room.admin_token} />
+          </>
+        )}
       </section>
     </>
   );

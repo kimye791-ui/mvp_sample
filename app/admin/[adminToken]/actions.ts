@@ -2,7 +2,9 @@
 
 import { refresh } from "next/cache";
 import { getRoomByAdminToken } from "@/lib/rooms";
-import { createCohort, COHORT_NAME_MAX } from "@/lib/cohorts";
+import { createCohort, listCohorts, COHORT_NAME_MAX } from "@/lib/cohorts";
+import { createMeeting } from "@/lib/meetings";
+import { parseKstDateTime } from "@/lib/kst-time";
 
 export type FormState = { message: string };
 
@@ -27,6 +29,34 @@ export async function createCohortAction(
   } catch (e) {
     console.error(e);
     return { message: "기수를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요" };
+  }
+
+  refresh();
+  return { message: "" };
+}
+
+// 모임 만들기 (S3). 한국 시간으로 받은 날짜·시간을 저장하고, 지금 기수(가장 최근 기수)에 넣는다 (D6, D7).
+export async function createMeetingAction(
+  adminToken: string,
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const room = await getRoomByAdminToken(adminToken);
+  if (!room) return { message: "없는 관리 링크예요" };
+
+  const startsAt = parseKstDateTime(
+    String(formData.get("date") ?? ""),
+    String(formData.get("time") ?? ""),
+  );
+  if (!startsAt) return { message: "날짜와 시작 시간을 맞게 적어 주세요" };
+
+  try {
+    const [currentCohort] = await listCohorts(room.id);
+    if (!currentCohort) return { message: "먼저 기수를 만들어 주세요" };
+    await createMeeting(room.id, currentCohort.id, startsAt);
+  } catch (e) {
+    console.error(e);
+    return { message: "모임을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요" };
   }
 
   refresh();
