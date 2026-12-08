@@ -4,10 +4,9 @@ import { cookies } from "next/headers";
 import type { Metadata } from "next";
 import { getRoomByCheckCode } from "@/lib/rooms";
 import { findNextMeeting, findOpenMeeting } from "@/lib/meetings";
-import { getMemberInRoom, hasAttended, memberCookieName } from "@/lib/attendance";
+import { getMemberInRoom, hasAttended, listMemberNames, memberCookieName } from "@/lib/attendance";
 import { formatMeetingDate, formatMonthDay } from "@/lib/kst-time";
-import { CheckInForm } from "./check-in-form";
-import { RememberedCheckIn } from "./remembered-check-in";
+import { CheckInPanel, type CheckInView } from "./check-in-panel";
 
 // 출석 링크가 검색엔진에 남지 않게 한다.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -56,19 +55,26 @@ async function CheckIn({ params }: { params: PageProps<"/c/[checkCode]">["params
   const startsAt = new Date(openMeeting.starts_at);
   const day = formatMonthDay(startsAt);
 
+  // 어떤 화면을 보여 줄지 정한다. 모든 경우에 같은 CheckInPanel을 같은 자리에 둬서,
+  // 체크 직후 페이지가 다시 그려져도 "체크 완료" 결과가 남는다.
+  let view: CheckInView;
+  if (member) {
+    view = (await hasAttended(openMeeting.id, member.id))
+      ? { kind: "already", day }
+      : { kind: "remembered", name: member.name, day };
+  } else {
+    // S10. 기억된 멤버가 없을 때. 모임방에 멤버가 아직 없으면 고를 이름이 없으니 바로 이름 입력(S4).
+    const members = await listMemberNames(room.id);
+    view = members.length === 0 ? { kind: "new" } : { kind: "pick", members };
+  }
+
   return (
     <>
       <h1 className="text-xl font-bold">{room.name}</h1>
       <p>
         <span className="font-semibold">{formatMeetingDate(startsAt)}</span> 모임 출석 체크
       </p>
-      {!member ? (
-        <CheckInForm checkCode={checkCode} />
-      ) : (await hasAttended(openMeeting.id, member.id)) ? (
-        <p className="text-lg">이미 체크했어요 ({day})</p>
-      ) : (
-        <RememberedCheckIn checkCode={checkCode} name={member.name} day={day} />
-      )}
+      <CheckInPanel checkCode={checkCode} view={view} />
     </>
   );
 }

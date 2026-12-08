@@ -90,3 +90,12 @@ export async function checkInExistingMember(
   if (error.code === "23505") return "already";
   throw new Error(`출석 저장 실패: ${error.message}`);
 }
+
+// 이 모임방 멤버 이름 목록 (S10, 가나다순). 이름만 보내고 출석 기록은 보내지 않는다 (D2 예외).
+export async function listMemberNames(roomId: string): Promise<{ id: string; name: string }[]> {
+  const supabase = getServerSupabase();
+  const { data, error } = await supabase.from("members").select("id, name").eq("room_id", roomId);
+
+  if (error) throw new Error(`멤버 조회 실패: ${error.message}`);
+  return data.sort((a, b) => a.name.localeCompare(b.name, "ko"));
+}

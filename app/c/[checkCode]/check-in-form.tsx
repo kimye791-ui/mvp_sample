@@ -1,28 +1,17 @@
 "use client";
 
-import { useActionState } from "react";
-import { checkInAction, type CheckInState } from "./actions";
+import type { CheckInState } from "./actions";
 
-const initialState: CheckInState = { status: "idle" };
-
-export function CheckInForm({ checkCode }: { checkCode: string }) {
-  const [state, formAction, pending] = useActionState(
-    checkInAction.bind(null, checkCode),
-    initialState,
-  );
-
-  // 체크 완료 (D10: 멤버는 취소할 수 없고, 잘못되면 운영진에게 알린다)
-  if (state.status === "done") {
-    return (
-      <div className="flex flex-col gap-2">
-        <p className="text-lg font-semibold">
-          {state.name}님, {state.day} 출석 체크 완료!
-        </p>
-        <p className="text-sm text-zinc-500">잘못 체크했다면 운영진에게 알려 주세요</p>
-      </div>
-    );
-  }
-
+// S4. 처음 온 멤버: 이름을 한 번 남기고 체크한다. (결과는 CheckInPanel이 기억한다)
+export function CheckInForm({
+  formAction,
+  pending,
+  state,
+}: {
+  formAction: (formData: FormData) => void;
+  pending: boolean;
+  state: CheckInState;
+}) {
   return (
     <form action={formAction} className="flex flex-col gap-3">
       <label htmlFor="name" className="text-sm font-medium">
