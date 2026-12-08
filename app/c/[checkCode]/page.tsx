@@ -1,10 +1,13 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { cookies } from "next/headers";
 import type { Metadata } from "next";
 import { getRoomByCheckCode } from "@/lib/rooms";
 import { findNextMeeting, findOpenMeeting } from "@/lib/meetings";
-import { formatMeetingDate } from "@/lib/kst-time";
+import { getMemberInRoom, hasAttended, memberCookieName } from "@/lib/attendance";
+import { formatMeetingDate, formatMonthDay } from "@/lib/kst-time";
 import { CheckInForm } from "./check-in-form";
+import { RememberedCheckIn } from "./remembered-check-in";
 
 // 출석 링크가 검색엔진에 남지 않게 한다.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -47,14 +50,25 @@ async function CheckIn({ params }: { params: PageProps<"/c/[checkCode]">["params
     );
   }
 
+  // S9. 이 브라우저가 기억하는 멤버 (쿠키). 이 모임방 멤버가 아니거나 지워졌으면 처음 온 사람으로 본다.
+  const rememberedId = (await cookies()).get(memberCookieName(room.id))?.value;
+  const member = rememberedId ? await getMemberInRoom(rememberedId, room.id) : null;
+  const startsAt = new Date(openMeeting.starts_at);
+  const day = formatMonthDay(startsAt);
+
   return (
     <>
       <h1 className="text-xl font-bold">{room.name}</h1>
       <p>
-        <span className="font-semibold">{formatMeetingDate(new Date(openMeeting.starts_at))}</span> 모임 출석
-        체크
+        <span className="font-semibold">{formatMeetingDate(startsAt)}</span> 모임 출석 체크
       </p>
-      <CheckInForm checkCode={checkCode} />
+      {!member ? (
+        <CheckInForm checkCode={checkCode} />
+      ) : (await hasAttended(openMeeting.id, member.id)) ? (
+        <p className="text-lg">이미 체크했어요 ({day})</p>
+      ) : (
+        <RememberedCheckIn checkCode={checkCode} name={member.name} day={day} />
+      )}
     </>
   );
 }

@@ -43,3 +43,50 @@ export async function checkInNewMember(
 
   return { ok: true, memberId: member.id };
 }
+
+// 쿠키에 기억된 멤버가 이 모임방의 멤버인지 확인한다 (S9). 아니면 null.
+export async function getMemberInRoom(
+  memberId: string,
+  roomId: string,
+): Promise<{ id: string; name: string } | null> {
+  // 쿠키 값은 바뀔 수 있으므로 uuid 모양이 아니면 DB에 묻지 않는다.
+  if (!/^[0-9a-f-]{36}$/i.test(memberId)) return null;
+
+  const supabase = getServerSupabase();
+  const { data, error } = await supabase
+    .from("members")
+    .select("id, name")
+    .eq("id", memberId)
+    .eq("room_id", roomId)
+    .maybeSingle();
+
+  if (error) throw new Error(`멤버 조회 실패: ${error.message}`);
+  return data;
+}
+
+export async function hasAttended(meetingId: string, memberId: string): Promise<boolean> {
+  const supabase = getServerSupabase();
+  const { count, error } = await supabase
+    .from("attendances")
+    .select("id", { count: "exact", head: true })
+    .eq("meeting_id", meetingId)
+    .eq("member_id", memberId);
+
+  if (error) throw new Error(`출석 조회 실패: ${error.message}`);
+  return (count ?? 0) > 0;
+}
+
+// 기억된 멤버의 출석 저장 (S9). 같은 모임에 이미 있으면 저장하지 않는다.
+export async function checkInExistingMember(
+  meetingId: string,
+  memberId: string,
+): Promise<"saved" | "already"> {
+  const supabase = getServerSupabase();
+  const { error } = await supabase
+    .from("attendances")
+    .insert({ meeting_id: meetingId, member_id: memberId, created_by: "member" });
+
+  if (!error) return "saved";
+  if (error.code === "23505") return "already";
+  throw new Error(`출석 저장 실패: ${error.message}`);
+}
