@@ -56,3 +56,9 @@ export function formatCheckWindow(startsAt: Date) {
   const opens = o.day !== c.day ? `${o.month}/${o.day} ${pad(o.hour)}:${pad(o.minute)}` : `${pad(o.hour)}:${pad(o.minute)}`;
   return `체크 가능 ${opens} ~ ${pad(c.hour)}:${pad(c.minute)}`;
 }
+
+// "12/9" (체크 완료 문구용)
+export function formatMonthDay(startsAt: Date) {
+  const p = kstParts(startsAt);
+  return `${p.month}/${p.day}`;
+}

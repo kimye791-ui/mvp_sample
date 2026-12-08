@@ -53,3 +53,19 @@ export async function getRoomByAdminToken(adminToken: string): Promise<Room | nu
   if (error) throw new Error(`모임방 조회 실패: ${error.message}`);
   return data;
 }
+
+// 출석 링크용: 체크 코드로 모임방을 찾는다.
+// 멤버 화면에 쓰이므로 관리 토큰은 절대 가져오지 않는다 (id와 이름만).
+export async function getRoomByCheckCode(
+  checkCode: string,
+): Promise<{ id: string; name: string } | null> {
+  const supabase = getServerSupabase();
+  const { data, error } = await supabase
+    .from("rooms")
+    .select("id, name")
+    .eq("check_code", checkCode)
+    .maybeSingle();
+
+  if (error) throw new Error(`모임방 조회 실패: ${error.message}`);
+  return data;
+}
